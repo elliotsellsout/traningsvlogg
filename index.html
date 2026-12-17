@@ -183,6 +183,24 @@
       color: var(--dampad);
     }
 
+    /* Säkerhetskopia-rutan */
+    .forklaring { color: var(--dampad); font-size: 0.9rem; margin: 0 0 16px; }
+    .backup-knappar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .knapp-kontur {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      padding: 11px 14px;
+    }
+    .knapp-kontur:hover { background: rgba(200, 169, 106, 0.08); }
+
     /* Ett sparat pass i listan */
     .pass {
       border-top: 1px solid var(--kant);
@@ -337,6 +355,22 @@
       <h2>Tidigare pass</h2>
       <div id="lista"></div>
     </section>
+
+    <!-- Säkerhetskopia: spara passen i en fil, och läsa in dem igen -->
+    <section class="kort">
+      <h2>Säkerhetskopia</h2>
+      <p class="forklaring">
+        Passen finns bara i den här appen. Exportera ibland och spara filen i
+        Filer/iCloud, så kan du importera dem igen om något försvinner.
+      </p>
+      <div class="backup-knappar">
+        <button class="knapp-kontur" id="exportera">Exportera</button>
+        <button class="knapp-kontur" id="importera">Importera</button>
+      </div>
+      <!-- Ett dolt filfält. Importera-knappen "klickar" på det åt dig. -->
+      <input type="file" id="importera-fil" hidden>
+      <p class="meddelande" id="backup-meddelande"></p>
+    </section>
   </main>
 
   <!-- Medaljen som visas när ett pass sparas. SVG = en bild byggd av kod. -->
@@ -418,9 +452,10 @@
       document.getElementById("ovningar").appendChild(rad);
     }
 
-    // Visa en kort text under knappen. typ är "ok" eller "fel".
-    function visaMeddelande(text, typ) {
-      const ruta = document.getElementById("meddelande");
+    // Visa en kort text. typ är "ok" eller "fel".
+    // rutaId säger var texten ska visas. Utan rutaId: under spara-knappen.
+    function visaMeddelande(text, typ, rutaId) {
+      const ruta = document.getElementById(rutaId || "meddelande");
       ruta.textContent = text;
       ruta.className = "meddelande " + typ;
     }
@@ -559,6 +594,98 @@
       visaMeddelande("Passet är borttaget.", "ok");
     }
 
+    // ---------- Säkerhetskopia ----------
+
+    // Kortare sätt att skriva i backup-rutans meddelanderad
+    function backupMeddelande(text, typ) {
+      visaMeddelande(text, typ, "backup-meddelande");
+    }
+
+    // Exportera: gör en fil med alla pass
+    // "async" betyder att funktionen kan vänta (await) på saker som tar tid,
+    // till exempel att du väljer var filen ska sparas.
+    async function exporteraPass() {
+      const allaPass = hamtaPass();
+      if (allaPass.length === 0) {
+        backupMeddelande("Det finns inga pass att exportera än.", "fel");
+        return;
+      }
+
+      // null, 2 gör filen lättläst med radbrytningar och indrag
+      const text = JSON.stringify(allaPass, null, 2);
+      const filnamn = "traningslogg-backup-" + datumText(new Date()) + ".json";
+      const fil = new File([text], filnamn, { type: "application/json" });
+
+      // På mobilen: öppna dela-menyn (Spara i Filer, Mejl, AirDrop ...)
+      if (navigator.canShare && navigator.canShare({ files: [fil] })) {
+        try {
+          await navigator.share({ files: [fil], title: "Träningslogg backup" });
+          backupMeddelande("Backup med " + allaPass.length + " pass skapad.", "ok");
+        } catch (fel) {
+          // AbortError = du stängde dela-menyn själv, det är inget fel
+          if (fel.name !== "AbortError") {
+            backupMeddelande("Det gick inte att dela filen.", "fel");
+          }
+        }
+        return;
+      }
+
+      // På datorn: ladda ner filen via en osynlig länk
+      const lank = document.createElement("a");
+      lank.href = URL.createObjectURL(fil);
+      lank.download = filnamn;
+      document.body.appendChild(lank);
+      lank.click();
+      lank.remove();
+      setTimeout(function () { URL.revokeObjectURL(lank.href); }, 1000);
+      backupMeddelande("Filen " + filnamn + " har laddats ner.", "ok");
+    }
+
+    // Kontrollera att något ser ut som ett pass från loggen
+    function arGiltigtPass(p) {
+      return p !== null && typeof p === "object" &&
+        typeof p.datum === "string" &&
+        typeof p.typ === "string" &&
+        Array.isArray(p.ovningar) &&
+        p.ovningar.every(function (o) {
+          return o !== null && typeof o === "object" && typeof o.namn === "string";
+        });
+    }
+
+    // Importera: läs in pass från en backupfil och lägg till dem
+    async function importeraPass(fil) {
+      let lista;
+      try {
+        lista = JSON.parse(await fil.text());
+      } catch (fel) {
+        backupMeddelande("Filen kunde inte läsas. Är det rätt fil?", "fel");
+        return;
+      }
+
+      if (!Array.isArray(lista) || !lista.every(arGiltigtPass)) {
+        backupMeddelande("Filen ser inte ut som en backup från träningsloggen.", "fel");
+        return;
+      }
+
+      // Hoppa över pass som redan finns. Två pass räknas som samma
+      // om de blir exakt samma text med JSON.stringify.
+      const allaPass = hamtaPass();
+      const finns = new Set(allaPass.map(function (p) { return JSON.stringify(p); }));
+      const nya = lista.filter(function (p) { return !finns.has(JSON.stringify(p)); });
+
+      if (nya.length === 0) {
+        backupMeddelande("Alla pass i filen finns redan i loggen.", "ok");
+        return;
+      }
+
+      if (!confirm("Lägga till " + nya.length + " pass från filen? Pass som redan finns hoppas över.")) return;
+
+      if (!sparaAllaPass(allaPass.concat(nya))) return;
+      visaPass();
+      visaStatistik();
+      backupMeddelande(nya.length + " pass importerade.", "ok");
+    }
+
     // Räkna ut och visa statistiken i de tre rutorna
     function visaStatistik() {
       const allaPass = hamtaPass();
@@ -609,6 +736,18 @@
     // Koppla knapparna till funktionerna ovan
     document.getElementById("lagg-till-ovning").addEventListener("click", laggTillOvningsrad);
     document.getElementById("spara-pass").addEventListener("click", sparaPass);
+    document.getElementById("exportera").addEventListener("click", exporteraPass);
+
+    // Importera-knappen öppnar det dolda filfältet.
+    // När en fil har valts körs importeraPass.
+    const filFalt = document.getElementById("importera-fil");
+    document.getElementById("importera").addEventListener("click", function () {
+      filFalt.click();
+    });
+    filFalt.addEventListener("change", function () {
+      if (filFalt.files.length > 0) importeraPass(filFalt.files[0]);
+      filFalt.value = ""; // töm, så att samma fil kan väljas igen
+    });
 
     // När sidan öppnas: skapa första övningsraden, fyll i dagens datum,
     // visa sparade pass och statistik
