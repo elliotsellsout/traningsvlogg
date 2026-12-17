@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Träningslogg</title>
+
+  <!-- För mobilen: när sidan läggs på hemskärmen öppnas den som en egen app -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Träning">
+  <meta name="theme-color" content="#0c0b0a">
+
+  <!-- CSS: bestämmer hur sidan ser ut (färger, storlekar, avstånd) -->
+  <style>
+    /* Färgerna samlas här, så är de lätta att ändra på ett ställe */
+    :root {
+      --bakgrund: #0c0b0a;     /* nästan svart, med en varm ton */
+      --kort: #151311;
+      --kant: #2b2723;
+      --text: #ede7dc;         /* krämvit i stället för kritvit */
+      --dampad: #8e867a;
+      --accent: #c8a96a;       /* champagneguld */
+      --accent-ljus: #e6cf9b;
+      --serif: "Iowan Old Style", "Palatino", Georgia, serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      /* Ett svagt varmt ljus uppifrån, som en spotlight */
+      background: radial-gradient(ellipse at top, #1c1814 0%, var(--bakgrund) 55%) fixed;
+      background-color: var(--bakgrund);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: 2.2rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      margin: 0 0 4px;
+    }
+    /* Små rubriker i versaler med luft mellan bokstäverna */
+    h2 {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      margin: 0 0 18px;
+    }
+    .underrubrik { color: var(--dampad); margin: 0 0 32px; font-style: italic; font-family: var(--serif); }
+
+    /* Ett "kort" är en ruta med lite ljusare bakgrund */
+    .kort {
+      background: var(--kort);
+      border: 1px solid var(--kant);
+      border-radius: 6px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--dampad);
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 9px 10px;
+      background: var(--bakgrund);
+      border: 1px solid var(--kant);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 16px; /* minst 16px, annars zoomar iPhone in när man trycker */
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    input:disabled { opacity: 0.3; }
+
+    /* KV-rutan (kroppsvikt) på varje övningsrad */
+    .kv {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      padding: 0 10px;
+      border: 1px solid var(--kant);
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .kv input { width: auto; margin: 0; accent-color: var(--accent); cursor: pointer; }
+    .kv.pa { border-color: var(--accent); color: var(--accent); }
+
+    /* Två fält bredvid varandra: datum och typ */
+    .rad-tva {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    /* En rad för en övning: namn, set, reps, vikt */
+    .ovning-rad {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto; /* auto = KV-rutan */
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    button {
+      padding: 9px 14px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    .knapp-sekundar {
+      background: transparent;
+      border: 1px dashed var(--kant);
+      color: var(--dampad);
+      margin: 4px 0 20px;
+    }
+    .knapp-sekundar:hover { color: var(--accent); border-color: var(--accent); }
+    .knapp-primar {
+      width: 100%;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, var(--accent-ljus), var(--accent));
+      border: none;
+      color: #1a140a;
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      transition: filter 0.2s;
+    }
+    .knapp-primar:hover { filter: brightness(1.08); }
+
+    .tomt { color: var(--dampad); margin: 0; }
+
+    /* Statistikrutorna: tre lika breda kolumner */
+    .statistik {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat {
+      background: var(--kort);
+      border: 1px solid var(--kant);
+      border-radius: 6px;
+      padding: 16px 18px;
+    }
+    .stat-varde {
+      font-family: var(--serif);
+      font-size: 1.6rem;
+      font-weight: 500;
+      color: var(--accent-ljus);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis; /* för långa övningsnamn slutar med … */
+    }
+    .stat-namn {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--dampad);
+    }
+
+    /* Ett sparat pass i listan */
+    .pass {
+      border-top: 1px solid var(--kant);
+      padding: 14px 0;
+    }
+    .pass:first-child { border-top: none; padding-top: 0; }
+    .pass-rubrik {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .pass-typ { font-family: var(--serif); font-size: 1.1rem; }
+    .pass-datum { color: var(--dampad); font-size: 0.9rem; }
+    .ta-bort {
+      background: none;
+      border: none;
+      color: var(--dampad);
+      font-size: 0.78rem;
+      padding: 2px 0 2px 12px;
+      opacity: 0.7;
+    }
+    .ta-bort:hover { color: #d98b7e; opacity: 1; }
+    .pass ul { margin: 0; padding-left: 18px; color: var(--dampad); font-size: 0.92rem; }
+
+    /* Medaljen: ligger mitt på skärmen, osynlig tills den startas.
+       pointer-events: none gör att man kan klicka "igenom" den. */
+    .firande {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .firande svg { width: 110px; height: 110px; }
+
+    /* Tricket för att "rita" en linje: gör strecket lika långt som
+       linjen (dasharray), flytta undan det helt (dashoffset) och
+       animera sedan tillbaka det till 0. */
+    .firande circle {
+      fill: rgba(12, 11, 10, 0.9);
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-dasharray: 277;
+      stroke-dashoffset: 277;
+    }
+    .firande path {
+      fill: none;
+      stroke: var(--accent-ljus);
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 60;
+      stroke-dashoffset: 60;
+    }
+    .firande.visa { animation: tona 1.6s ease forwards; }
+    .firande.visa circle { animation: rita 0.7s ease forwards; }
+    .firande.visa path { animation: rita 0.4s 0.55s ease forwards; }
+
+    @keyframes rita { to { stroke-dashoffset: 0; } }
+    @keyframes tona {
+      0%   { opacity: 0; transform: scale(0.92); }
+      15%  { opacity: 1; transform: scale(1); }
+      75%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* Mobil: allt här inne gäller bara när skärmen är max 560px bred */
+    @media (max-width: 560px) {
+      main { padding: 28px 16px; }
+      h1 { font-size: 1.8rem; }
+      .kort { padding: 18px; }
+
+      /* Datum och typ under varandra */
+      .rad-tva { grid-template-columns: 1fr; }
+
+      /* Övningsraden: namnet över hela bredden, resten på raden under */
+      .ovning-rad {
+        grid-template-columns: 1fr 1fr 1fr auto;
+        margin-bottom: 14px;
+      }
+      .ovning-rad .namn-falt { grid-column: 1 / -1; }
+
+      .statistik { gap: 8px; }
+      .stat { padding: 12px; }
+      .stat-varde { font-size: 1.25rem; }
+
+      /* Större yta att trycka på för fingrar */
+      .ta-bort { padding: 8px 0 8px 14px; }
+    }
+
+    /* Om datorn är inställd på mindre rörelse: visa ingen medalj */
+    @media (prefers-reduced-motion: reduce) {
+      .firande { display: none; }
+    }
+
+    /* Kort text under spara-knappen, t.ex. "Passet är sparat" */
+    .meddelande { font-size: 0.9rem; margin: 12px 0 0; min-height: 1.4em; }
+    .meddelande.ok { color: var(--accent); }
+    .meddelande.fel { color: #e07a7a; }
+  </style>
+</head>
+<body>
+  <!-- HTML: själva innehållet på sidan -->
+  <main>
+    <h1>Träningslogg</h1>
+    <p class="underrubrik">Skriv in dina pass och följ din utveckling.</p>
+
+    <!-- Statistik: tre små rutor -->
+    <section class="statistik">
+      <div class="stat">
+        <div class="stat-varde" id="stat-vecka">0</div>
+        <div class="stat-namn">Pass denna vecka</div>
+      </div>
+      <div class="stat">
+        <div class="stat-varde" id="stat-totalt">0</div>
+        <div class="stat-namn">Pass totalt</div>
+      </div>
+      <div class="stat">
+        <div class="stat-varde" id="stat-ovning">–</div>
+        <div class="stat-namn">Mest tränad övning</div>
+      </div>
+    </section>
+
+    <!-- Formuläret för ett nytt pass -->
+    <section class="kort">
+      <h2>Nytt pass</h2>
+
+      <div class="rad-tva">
+        <div>
+          <label for="datum">Datum</label>
+          <input type="date" id="datum">
+        </div>
+        <div>
+          <label for="typ">Typ av pass</label>
+          <input type="text" id="typ" placeholder="t.ex. Gym, Ben">
+        </div>
+      </div>
+
+      <label>Övningar (namn, set, reps, vikt i kg · KV = kroppsvikt)</label>
+      <!-- Raderna skapas av JavaScript (laggTillOvningsrad) -->
+      <div id="ovningar"></div>
+
+      <button class="knapp-sekundar" id="lagg-till-ovning">+ Lägg till övning</button>
+      <button class="knapp-primar" id="spara-pass">Spara pass</button>
+      <p class="meddelande" id="meddelande"></p>
+    </section>
+
+    <!-- Här ska gamla pass visas (steg 3) -->
+    <section class="kort">
+      <h2>Tidigare pass</h2>
+      <div id="lista"></div>
+    </section>
+  </main>
+
+  <!-- Medaljen som visas när ett pass sparas. SVG = en bild byggd av kod. -->
+  <div class="firande" id="firande" aria-hidden="true">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="44"></circle>
+      <path d="M32 52 L45 64 L69 38"></path>
+    </svg>
+  </div>
+
+  <!-- JavaScript: gör att saker händer när man klickar -->
+  <script>
+    // Namnet på "lådan" i localStorage där alla pass sparas
+    const LAGRING = "traningspass";
+
+    // Text som visas om webbläsaren inte låter sidan spara
+    const KAN_INTE_SPARA = "Den här webbläsaren låter inte sidan spara. " +
+      "Öppna index.html i Safari eller Chrome i stället.";
+
+    // Hämta alla sparade pass. Finns inga än får vi en tom lista.
+    // try/catch: om localStorage är avstängt blir det fel, och då
+    // visar vi ett meddelande i stället för att sidan tyst slutar fungera.
+    function hamtaPass() {
+      try {
+        const text = localStorage.getItem(LAGRING);
+        return text ? JSON.parse(text) : [];
+      } catch (fel) {
+        visaMeddelande(KAN_INTE_SPARA, "fel");
+        return [];
+      }
+    }
+
+    // Spara hela listan med pass. localStorage kan bara spara text,
+    // så listan görs om till text med JSON.stringify.
+    // Ger tillbaka true om det gick, false om det inte gick.
+    function sparaAllaPass(lista) {
+      try {
+        localStorage.setItem(LAGRING, JSON.stringify(lista));
+        return true;
+      } catch (fel) {
+        visaMeddelande(KAN_INTE_SPARA, "fel");
+        return false;
+      }
+    }
+
+    // Gör om ett datum till text i formen "2026-12-17" (svensk tid)
+    function datumText(d) {
+      const ar = d.getFullYear();
+      const manad = String(d.getMonth() + 1).padStart(2, "0");
+      const dag = String(d.getDate()).padStart(2, "0");
+      return ar + "-" + manad + "-" + dag;
+    }
+
+    // Fyll i dagens datum i datumfältet
+    function fyllDagensDatum() {
+      document.getElementById("datum").value = datumText(new Date());
+    }
+
+    // Lägg till en ny tom rad för en övning
+    function laggTillOvningsrad() {
+      const rad = document.createElement("div");
+      rad.className = "ovning-rad";
+      rad.innerHTML = `
+        <input type="text" placeholder="Övning" class="namn-falt">
+        <input type="number" placeholder="Set" class="set-falt">
+        <input type="number" placeholder="Reps" class="reps-falt">
+        <input type="number" placeholder="Kg" class="vikt-falt">
+        <label class="kv" title="Kroppsvikt"><input type="checkbox" class="kv-falt"> KV</label>`;
+
+      // När KV kryssas i: grå ut och töm kg-fältet
+      const kv = rad.querySelector(".kv-falt");
+      const vikt = rad.querySelector(".vikt-falt");
+      kv.addEventListener("change", function () {
+        vikt.disabled = kv.checked;
+        if (kv.checked) vikt.value = "";
+        rad.querySelector(".kv").classList.toggle("pa", kv.checked);
+      });
+
+      document.getElementById("ovningar").appendChild(rad);
+    }
+
+    // Visa en kort text under knappen. typ är "ok" eller "fel".
+    function visaMeddelande(text, typ) {
+      const ruta = document.getElementById("meddelande");
+      ruta.textContent = text;
+      ruta.className = "meddelande " + typ;
+    }
+
+    // Starta medalj-animationen
+    function fira() {
+      const medalj = document.getElementById("firande");
+      medalj.classList.remove("visa");
+      // Att läsa offsetWidth tvingar webbläsaren att "glömma" den
+      // gamla animationen, så att den kan spelas igen nästa gång.
+      void medalj.offsetWidth;
+      medalj.classList.add("visa");
+    }
+
+    // Det här körs när man klickar på "Spara pass"
+    function sparaPass() {
+      const datum = document.getElementById("datum").value;
+      const typ = document.getElementById("typ").value.trim();
+
+      // Gå igenom varje övningsrad och plocka ut värdena
+      const ovningar = [];
+      document.querySelectorAll(".ovning-rad").forEach(function (rad) {
+        const namn = rad.querySelector(".namn-falt").value.trim();
+        if (namn === "") return; // hoppa över tomma rader
+        const kroppsvikt = rad.querySelector(".kv-falt").checked;
+        ovningar.push({
+          namn: namn,
+          set: Number(rad.querySelector(".set-falt").value) || 0,
+          reps: Number(rad.querySelector(".reps-falt").value) || 0,
+          vikt: kroppsvikt ? 0 : Number(rad.querySelector(".vikt-falt").value) || 0,
+          kroppsvikt: kroppsvikt
+        });
+      });
+
+      // Kontrollera att det viktigaste är ifyllt
+      if (datum === "" || typ === "") {
+        visaMeddelande("Fyll i datum och typ av pass.", "fel");
+        return;
+      }
+      if (ovningar.length === 0) {
+        visaMeddelande("Skriv in minst en övning.", "fel");
+        return;
+      }
+
+      // Lägg till det nya passet i listan och spara
+      const allaPass = hamtaPass();
+      allaPass.push({ datum: datum, typ: typ, ovningar: ovningar });
+      if (!sparaAllaPass(allaPass)) return; // sluta här om det inte gick att spara
+
+      // Töm formuläret så att det är redo för nästa pass
+      document.getElementById("typ").value = "";
+      document.getElementById("ovningar").innerHTML = "";
+      laggTillOvningsrad();
+      fyllDagensDatum();
+
+      visaMeddelande("Passet är sparat. Du har " + allaPass.length + " pass totalt.", "ok");
+      visaPass(); // uppdatera listan direkt
+      visaStatistik(); // och statistiken
+      fira();
+    }
+
+    // Visa alla sparade pass i listan "Tidigare pass", nyast överst
+    function visaPass() {
+      const lista = document.getElementById("lista");
+      lista.innerHTML = ""; // töm listan och bygg upp den på nytt
+
+      const allaPass = hamtaPass();
+      if (allaPass.length === 0) {
+        lista.innerHTML = '<p class="tomt">Inga pass sparade än.</p>';
+        return;
+      }
+
+      // Kom ihåg varje pass plats i den sparade listan ("plats"),
+      // så att ta bort-knappen vet vilket pass den ska radera
+      // även efter att listan sorterats om.
+      const ordning = allaPass.map(function (pass, plats) {
+        return { pass: pass, plats: plats };
+      });
+
+      // Sortera så att senaste datum kommer först
+      ordning.sort(function (a, b) { return b.pass.datum.localeCompare(a.pass.datum); });
+
+      ordning.forEach(function (rad) {
+        const pass = rad.pass;
+        const ruta = document.createElement("div");
+        ruta.className = "pass";
+
+        // Rubrikraden: typ till vänster, datum till höger.
+        // textContent används i stället för innerHTML för det man själv
+        // skrivit in. Då kan text som råkar likna kod aldrig störa sidan.
+        const rubrik = document.createElement("div");
+        rubrik.className = "pass-rubrik";
+        const typ = document.createElement("span");
+        typ.className = "pass-typ";
+        typ.textContent = pass.typ;
+        const datum = document.createElement("span");
+        datum.className = "pass-datum";
+        datum.textContent = pass.datum;
+
+        // Ta bort-knappen, till höger om datumet
+        const taBort = document.createElement("button");
+        taBort.className = "ta-bort";
+        taBort.textContent = "Ta bort";
+        taBort.addEventListener("click", function () { taBortPass(rad.plats); });
+
+        const hoger = document.createElement("span");
+        hoger.append(datum, taBort);
+        rubrik.append(typ, hoger);
+
+        // En punktlista med övningarna, t.ex. "Bänkpress: 3 × 8 · 60 kg"
+        const ovningar = document.createElement("ul");
+        pass.ovningar.forEach(function (o) {
+          const rad = document.createElement("li");
+          // Gamla pass saknar "kroppsvikt", och då räknas det som false
+          const vikttext = o.kroppsvikt ? "kroppsvikt" : o.vikt + " kg";
+          rad.textContent = o.namn + ": " + o.set + " × " + o.reps + " · " + vikttext;
+          ovningar.appendChild(rad);
+        });
+
+        ruta.append(rubrik, ovningar);
+        lista.appendChild(ruta);
+      });
+    }
+
+    // Ta bort ett pass. "plats" är var passet ligger i den sparade listan.
+    function taBortPass(plats) {
+      // confirm() visar en ruta med OK och Avbryt. Avbryt ger false.
+      if (!confirm("Vill du ta bort passet? Det går inte att ångra.")) return;
+
+      const allaPass = hamtaPass();
+      allaPass.splice(plats, 1); // splice tar bort 1 sak på den platsen
+      if (!sparaAllaPass(allaPass)) return;
+
+      visaPass();
+      visaStatistik();
+      visaMeddelande("Passet är borttaget.", "ok");
+    }
+
+    // Räkna ut och visa statistiken i de tre rutorna
+    function visaStatistik() {
+      const allaPass = hamtaPass();
+
+      // Veckan börjar på måndag. getDay() ger 0 för söndag, 1 för måndag osv.
+      const idag = new Date();
+      const dagarSedanMandag = (idag.getDay() + 6) % 7;
+      const mandag = new Date(idag);
+      mandag.setDate(idag.getDate() - dagarSedanMandag);
+      const sondag = new Date(mandag);
+      sondag.setDate(mandag.getDate() + 6);
+      const start = datumText(mandag);
+      const slut = datumText(sondag);
+
+      // Datum i formen "2026-12-17" kan jämföras som vanlig text
+      const denVeckan = allaPass.filter(function (p) {
+        return p.datum >= start && p.datum <= slut;
+      });
+
+      // Räkna i hur många pass varje övning finns med.
+      // Namnet görs om till små bokstäver så att "Bänkpress" = "bänkpress".
+      const antal = {};
+      const visningsnamn = {};
+      allaPass.forEach(function (p) {
+        const settIPasset = {};
+        p.ovningar.forEach(function (o) {
+          const nyckel = o.namn.toLowerCase();
+          if (settIPasset[nyckel]) return; // räkna bara en gång per pass
+          settIPasset[nyckel] = true;
+          antal[nyckel] = (antal[nyckel] || 0) + 1;
+          if (!visningsnamn[nyckel]) visningsnamn[nyckel] = o.namn;
+        });
+      });
+
+      // Leta upp övningen med högst antal
+      let bast = null;
+      for (const nyckel in antal) {
+        if (bast === null || antal[nyckel] > antal[bast]) bast = nyckel;
+      }
+
+      document.getElementById("stat-vecka").textContent = denVeckan.length;
+      document.getElementById("stat-totalt").textContent = allaPass.length;
+      const ovningRuta = document.getElementById("stat-ovning");
+      ovningRuta.textContent = bast ? visningsnamn[bast] : "–";
+      ovningRuta.title = bast ? visningsnamn[bast] + " (" + antal[bast] + " pass)" : "";
+    }
+
+    // Koppla knapparna till funktionerna ovan
+    document.getElementById("lagg-till-ovning").addEventListener("click", laggTillOvningsrad);
+    document.getElementById("spara-pass").addEventListener("click", sparaPass);
+
+    // När sidan öppnas: skapa första övningsraden, fyll i dagens datum,
+    // visa sparade pass och statistik
+    laggTillOvningsrad();
+    fyllDagensDatum();
+    visaPass();
+    visaStatistik();
+  </script>
+</body>
+</html>
