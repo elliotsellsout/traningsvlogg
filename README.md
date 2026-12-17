@@ -1,1 +1,1 @@
-# traningsvlogg
+# traningslogg
